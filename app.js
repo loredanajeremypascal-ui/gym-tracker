@@ -149,8 +149,47 @@ function syncToday() {
   const t = todayTraining(false);
   if (!t) return;
   const done = t.planned.filter(id => t.entries[id]?.done);
-  t.planned = [...new Set([...state.plan, ...done])];
+  t.adhoc = (t.adhoc || []).filter(id => !state.plan.includes(id));
+  t.planned = [...new Set([...state.plan, ...t.adhoc, ...done])];
   for (const id of Object.keys(t.entries)) if (!t.planned.includes(id)) delete t.entries[id];
+}
+// Gerät nur für heute (nicht im Plan)
+const isAdhoc = (t, id) => !!t?.adhoc?.includes(id) && !state.plan.includes(id);
+function adhocToggle(id) {
+  const t = todayTraining(true);
+  t.adhoc = t.adhoc || [];
+  if (t.adhoc.includes(id)) {
+    if (t.entries[id]?.done) { toast('Erst den Haken entfernen'); return false; }
+    t.adhoc = t.adhoc.filter(x => x !== id);
+    t.planned = t.planned.filter(x => x !== id);
+    delete t.entries[id];
+  } else if (!t.planned.includes(id)) {
+    t.adhoc.push(id);
+    t.planned.push(id);
+    t.end = null;
+  }
+  save();
+  return true;
+}
+// Beim Beenden: Ad-hoc-Geräte in den Plan übernehmen?
+function requestEnd() {
+  const t = todayTraining(false);
+  if (!t) return;
+  const ad = (t.adhoc || []).filter(id => dev(id) && !state.plan.includes(id));
+  if (!ad.length) { endTraining(); return; }
+  ui.endSel = new Set(ad);
+  openSheet({ type: 'endask' });
+}
+function finishEnd(addSelected) {
+  const t = todayTraining(false);
+  if (addSelected) {
+    const ids = [...ui.endSel];
+    state.plan.push(...ids.filter(id => !state.plan.includes(id)));
+    t.adhoc = (t.adhoc || []).filter(id => !ids.includes(id));
+  }
+  closeSheet();
+  endTraining();
+  if (addSelected && ui.endSel.size) toast(`${ui.endSel.size} Gerät${ui.endSel.size > 1 ? 'e' : ''} zum Plan hinzugefügt · Training beendet 💪`);
 }
 function trainingDone(t) { return Object.values(t.entries).filter(e => e.done); }
 
@@ -220,7 +259,7 @@ function planRemove(id) {
 function planToggle(id) {
   if (state.plan.includes(id)) state.plan = state.plan.filter(x => x !== id);
   else state.plan.push(id);
-  syncToday();
+  syncToday(); // ein Ad-hoc-Gerät, das in den Plan kommt, ist damit kein Ad-hoc-Gerät mehr
   save();
 }
 function planMove(i, dir) {
@@ -347,7 +386,8 @@ function viewTraining() {
   const ids = orderedIds(t);
   if (!ids.length) {
     return `<div class="empty"><h1>Los geht's 💪</h1><p class="muted">Dein Plan ist noch leer.</p>
-      <button class="btn primary" data-action="tab" data-tab="plan">Geräte zum Plan hinzufügen</button></div>`;
+      <button class="btn primary" data-action="tab" data-tab="plan">Geräte zum Plan hinzufügen</button>
+      <button class="btn block" data-action="adhocpicker">+ Gerät nur für heute</button></div>`;
   }
   const done = ids.filter(id => t?.entries[id]?.done).length;
   let html = backupBanner();
@@ -358,6 +398,7 @@ function viewTraining() {
   if (t?.end) html += '<div class="banner ok">✓ Training beendet – du kannst trotzdem weiter abhaken.</div>';
   else if (!t) html += '<p class="muted small">Hak einfach das erste Gerät ab, dann startet das Training von selbst.</p>';
   html += '<ul class="list">' + ids.map(id => rowHtml(id, t)).join('') + '</ul>';
+  html += '<button class="btn block dashed" data-action="adhocpicker">+ Gerät nur für heute</button>';
   if (t && done) html += `<button class="btn block" data-action="heat" data-id="${t.id}">💪 Heute trainierte Muskeln</button>`;
   if (t && !t.end && done) html += '<button class="btn block" data-action="end">Training beenden</button>';
   return html;
@@ -373,7 +414,7 @@ function rowHtml(id, t) {
     : last ? `zuletzt ${agoText(last.date)}${last.rating ? ' · ' + ICON[last.rating] : ''}` : 'noch nie trainiert';
   return `<li class="row ${done ? 'done' : ''}">
     <button class="check" data-action="toggle" data-id="${id}" aria-label="${esc(d.name)} abhaken">${done ? '✓' : ''}</button>
-    <button class="row-main" data-action="open" data-id="${id}"><span class="name">${esc(d.name)}</span><span class="meta">${meta}</span></button>
+    <button class="row-main" data-action="open" data-id="${id}"><span class="name">${esc(d.name)}${isAdhoc(t, id) ? ' <span class="badge">nur heute</span>' : ''}</span><span class="meta">${meta}</span></button>
     <button class="weight" data-action="open" data-id="${id}">${fmtKg(d.weight)}</button>
     ${done ? `<div class="rate">${smileys(id, e.rating)}</div>` : ''}
   </li>`;
@@ -696,15 +737,20 @@ function sheetDevice(id) {
     <div class="row-btns">
       <button class="btn" data-action="edit" data-id="${id}">Bearbeiten</button>
       ${state.plan.includes(id) ? `<button class="btn danger" data-action="planremove" data-id="${id}">Aus Plan entfernen</button>` : ''}
-    </div>`;
+      ${isAdhoc(t, id) && !done ? `<button class="btn danger" data-action="adhocremove" data-id="${id}">Aus heute entfernen</button>` : ''}
+    </div>
+    ${isAdhoc(t, id) ? `<button class="btn block" data-action="adhoctoplan" data-id="${id}">Dauerhaft in den Plan übernehmen</button>` : ''}`;
 }
 
 function sheetPicker() {
-  return `<div class="sheet-head"><h2>Geräte hinzufügen</h2><button class="btn primary" data-action="close">Fertig</button></div>
+  const adhoc = ui.pickMode === 'adhoc';
+  return `<div class="sheet-head"><h2>${adhoc ? 'Gerät nur für heute' : 'Geräte hinzufügen'}</h2><button class="btn primary" data-action="close">Fertig</button></div>
+    ${adhoc ? '<p class="muted small">Diese Geräte kommen nur ins heutige Training, nicht in deinen Plan. Beim Beenden kannst du sie übernehmen.</p>' : ''}
     <input id="picker-q" class="search" placeholder="Suchen (Name oder Muskel) …" value="${esc(ui.q)}">
     <ul class="list" id="picker-list">${pickerList()}</ul>`;
 }
 function pickerList() {
+  if (ui.pickMode === 'adhoc') return adhocPickerList();
   const q = ui.q.trim().toLowerCase();
   const items = state.devices
     .filter(d => !q || d.name.toLowerCase().includes(q) || [...d.primary, ...d.secondary].some(m => m.toLowerCase().includes(q)))
@@ -718,6 +764,37 @@ function pickerList() {
         <button class="check" data-action="pick" data-id="${d.id}" aria-label="${inPlan ? 'entfernen' : 'hinzufügen'}">${inPlan ? '✓' : '+'}</button></li>`;
     }).join('');
   return items || '<li class="muted">Nichts gefunden.</li>';
+}
+function adhocPickerList() {
+  const q = ui.q.trim().toLowerCase();
+  const t = todayTraining(false);
+  const items = state.devices
+    .filter(d => !state.plan.includes(d.id))
+    .filter(d => !q || d.name.toLowerCase().includes(q) || [...d.primary, ...d.secondary].some(m => m.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    .map(d => {
+      const on = isAdhoc(t, d.id);
+      const last = deviceHistory(d.id)[0];
+      return `<li class="row pick ${on ? 'done' : ''}">
+        <button class="row-main" data-action="adhocpick" data-id="${d.id}"><span class="name">${esc(d.name)}</span>
+          <span class="meta">${esc(d.primary.join(', '))} · ${last ? 'zuletzt ' + agoText(last.date) : 'noch nie'}${d.weight != null ? ' · ' + fmtKg(d.weight) : ''}</span></button>
+        <button class="check" data-action="adhocpick" data-id="${d.id}" aria-label="${on ? 'entfernen' : 'hinzufügen'}">${on ? '✓' : '+'}</button></li>`;
+    }).join('');
+  return items || '<li class="muted">Nichts gefunden. Geräte aus deinem Plan stehen schon in der Liste.</li>';
+}
+
+function sheetEndAsk() {
+  const ids = (todayTraining(false)?.adhoc || []).filter(id => dev(id) && !state.plan.includes(id));
+  const n = ids.filter(id => ui.endSel.has(id)).length;
+  return `<div class="sheet-head"><h2>Training beenden</h2><button class="icon" data-action="close" aria-label="abbrechen">✕</button></div>
+    <p>Du hattest heute ${ids.length === 1 ? 'ein Gerät' : ids.length + ' Geräte'} zusätzlich dabei. In deinen Plan übernehmen?</p>
+    <ul class="list">${ids.map(id => {
+      const on = ui.endSel.has(id);
+      return `<li class="row pick ${on ? 'done' : ''}"><button class="row-main" data-action="endsel" data-id="${id}"><span class="name">${esc(dev(id).name)}</span></button>
+        <button class="check" data-action="endsel" data-id="${id}" aria-label="auswählen">${on ? '✓' : ''}</button></li>`;
+    }).join('')}</ul>
+    <button class="btn primary block" data-action="endnone">Keine hinzufügen</button>
+    <button class="btn block" data-action="endadd" ${n ? '' : 'disabled'}>${n === ids.length ? 'Alle' : n} hinzufügen</button>`;
 }
 
 function openEdit(id) {
@@ -869,6 +946,7 @@ function render(newSheet) {
     : s.type === 'stats' ? sheetStats(s.id)
     : s.type === 'trainedit' ? sheetTrainEdit(s.id)
     : s.type === 'heat' ? sheetHeat(s.id)
+    : s.type === 'endask' ? sheetEndAsk()
     : sheetEdit();
   sh.innerHTML = `<div class="backdrop" data-action="close"></div><div class="sheet-body" role="dialog">${html}</div>`;
   sh.querySelector('.sheet-body').scrollTop = scroll;
@@ -888,7 +966,14 @@ document.addEventListener('click', e => {
     case 'rate': setRating(id, el.dataset.r); break;
     case 'open': openSheet({ type: 'device', id }); break;
     case 'close': closeSheet(); break;
-    case 'end': endTraining(); break;
+    case 'end': requestEnd(); break;
+    case 'endsel': ui.endSel.has(id) ? ui.endSel.delete(id) : ui.endSel.add(id); render(); break;
+    case 'endnone': finishEnd(false); break;
+    case 'endadd': finishEnd(true); break;
+    case 'adhocpicker': ui.q = ''; ui.pickMode = 'adhoc'; openSheet({ type: 'picker' }); break;
+    case 'adhocpick': adhocToggle(id); $('#picker-list').innerHTML = pickerList(); $('#main').innerHTML = viewTraining(); break;
+    case 'adhocremove': if (adhocToggle(id)) closeSheet(); break;
+    case 'adhoctoplan': state.plan.push(id); syncToday(); save(); toast(`${dev(id).name} ist jetzt im Plan`); render(); break;
     case 'wstep': {
       const d = dev(id);
       const v = Math.max(0, Math.round(((d.weight ?? 0) + Number(el.dataset.dir) * d.step) * 100) / 100);
@@ -897,7 +982,7 @@ document.addEventListener('click', e => {
     }
     case 'planremove': planRemove(id); if (ui.sheet) closeSheet(); else render(); break;
     case 'move': planMove(Number(el.dataset.i), Number(el.dataset.dir)); break;
-    case 'picker': ui.q = ''; openSheet({ type: 'picker' }); break;
+    case 'picker': ui.q = ''; ui.pickMode = 'plan'; openSheet({ type: 'picker' }); break;
     case 'pick': planToggle(id); $('#picker-list').innerHTML = pickerList(); $('#main').innerHTML = viewPlan(); break;
     case 'edit': openEdit(id); break;
     case 'newdev': openEdit(null); break;
