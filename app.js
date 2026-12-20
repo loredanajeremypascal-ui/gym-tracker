@@ -595,7 +595,7 @@ function historyTrainings() {
     const times = done.map(e => e.doneAt).filter(Boolean);
     const sub = [
       done.length === t.planned.length ? 'Plan komplett 💪' : '',
-      times.length > 1 ? fmtDuration(Math.max(...times) - Math.min(...times)) : ''
+      times.length > 1 && Math.max(...times) - Math.min(...times) >= 60000 ? fmtDuration(Math.max(...times) - Math.min(...times)) : ''
     ].filter(Boolean).join(' · ');
     const open = ui.open.has(t.id);
     const details = open ? `<ul class="hist">${t.planned.map(id => {
@@ -948,7 +948,7 @@ function render(newSheet) {
     : s.type === 'heat' ? sheetHeat(s.id)
     : s.type === 'endask' ? sheetEndAsk()
     : sheetEdit();
-  sh.innerHTML = `<div class="backdrop" data-action="close"></div><div class="sheet-body" role="dialog">${html}</div>`;
+  sh.innerHTML = `<div class="backdrop" data-action="close"></div><div class="sheet-body" role="dialog"><div class="grabber"></div>${html}</div>`;
   sh.querySelector('.sheet-body').scrollTop = scroll;
   if (newSheet) sh.querySelector('.sheet-body').style.animation = '';
   else sh.querySelector('.sheet-body').style.animation = 'none';

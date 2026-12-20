@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111418">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Gym-Tracker</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
@@ -14,11 +15,16 @@
   <main id="main"><p class="muted">Lädt …</p></main>
 
   <nav>
-    <button data-action="tab" data-tab="training"><span>🏋️</span>Training</button>
-    <button data-action="tab" data-tab="plan"><span>📋</span>Plan</button>
-    <button data-action="tab" data-tab="devices"><span>🛠️</span>Geräte</button>
-    <button data-action="tab" data-tab="history"><span>📈</span>Verlauf</button>
-    <button data-action="tab" data-tab="data"><span>💾</span>Daten</button>
+    <button data-action="tab" data-tab="training">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11"/></svg>Training</button>
+    <button data-action="tab" data-tab="plan">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6.5h10M10 12h10M10 17.5h10M3.5 6.5l1.3 1.3 2.2-2.4M3.5 12l1.3 1.3 2.2-2.4M3.5 17.5l1.3 1.3 2.2-2.4"/></svg>Plan</button>
+    <button data-action="tab" data-tab="devices">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>Geräte</button>
+    <button data-action="tab" data-tab="history">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V13M10 20V8M15 20v-5M20 20V5"/></svg>Verlauf</button>
+    <button data-action="tab" data-tab="data">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-8 6 6 0 0 0-11.6-1.4A4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 10v6M9.5 13.5 12 16l2.5-2.5"/></svg>Daten</button>
   </nav>
 
   <div id="sheet" hidden></div>
