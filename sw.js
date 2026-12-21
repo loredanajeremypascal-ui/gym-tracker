@@ -2,7 +2,7 @@
 // Bei jedem Öffnen kommt die App sofort aus dem Speicher; Updates werden im
 // Hintergrund geladen und sind beim nächsten Öffnen aktiv.
 // Bei jedem App-Update die Versionsnummer erhöhen.
-const CACHE = 'gym-tracker-v6';
+const CACHE = 'gym-tracker-v7';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'heatmap.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

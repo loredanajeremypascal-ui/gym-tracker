@@ -109,7 +109,7 @@ function heatmapHtml(trainings, withList = true) {
     <ul class="heat-list">${ranked.map(m => `<li><span>${esc(m)}</span>
       <span class="hbar"><i style="width:${sc[m].score / max * 100}%;background:${heatColor(sc[m].score / max)}"></i></span>
       <span class="muted small">${Math.round(sc[m].score / max * 100)} %</span></li>`).join('')}</ul>
-    ${missing.length ? `<p class="small"><b>Nicht trainiert:</b> <span class="muted">${missing.map(esc).join(', ')}</span></p>` : '<p class="small">Alle Muskelgruppen trainiert 💪</p>'}` : '';
+    ${missing.length ? `<p class="small"><b>Nicht trainiert:</b> <span class="muted">${missing.map(esc).join(', ')}</span></p>` : '<p class="small">Alle Muskelgruppen trainiert</p>'}` : '';
   return `<div class="heatmap">
     <div class="figs">${bodySvg('front', sc, max)}${bodySvg('back', sc, max)}</div>
     <p class="heat-tip small">Muskel antippen für Details</p>

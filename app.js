@@ -1,13 +1,38 @@
 'use strict';
 
 // ---------- Einstellungen ----------
+// ---------- Symbole (Linien-Icons im Material-Stil, offline als SVG) ----------
+const SVG = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  close: SVG('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  plus: SVG('<path d="M12 5v14M5 12h14"/>'),
+  up: SVG('<path d="M6 15l6-6 6 6"/>'),
+  down: SVG('<path d="M6 9l6 6 6-6"/>'),
+  left: SVG('<path d="M15 6l-6 6 6 6"/>'),
+  right: SVG('<path d="M9 6l6 6-6 6"/>'),
+  camera: SVG('<path d="M3.5 8.5h3.5l1.5-2.5h7L17 8.5h3.5v10.5h-17Z"/><circle cx="12" cy="13.5" r="3.5"/>'),
+  timer: SVG('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/>'),
+  body: SVG('<circle cx="12" cy="4.5" r="2"/><path d="M5 8.5l7 1.5 7-1.5M12 10v5l-3 6.5M12 15l3 6.5"/>'),
+  cloud: SVG('<path d="M7 18.5h10.5a4 4 0 0 0 .6-8 6 6 0 0 0-11.6-1.4A4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 10v6M9.5 13.5 12 16l2.5-2.5"/>'),
+  trophy: SVG('<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5v1.5a3 3 0 0 0 3 3M16 6h3v1.5a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4"/>')
+};
+
 // Bewertung: Die Mitte ist das Ziel. Die Schlüssel bleiben gleich, damit alte Daten passen.
+// Symbol: Intensitätsbalken (1 = zu leicht, 2 = passt, 3 = zu schwer)
 const RATINGS = [
-  { key: 'leicht', icon: '🪶', label: 'zu leicht' },
-  { key: 'mittel', icon: '💪', label: 'passt' },
-  { key: 'schwer', icon: '🥵', label: 'zu schwer' }
+  { key: 'leicht', level: 1, label: 'zu leicht' },
+  { key: 'mittel', level: 2, label: 'passt' },
+  { key: 'schwer', level: 3, label: 'zu schwer' }
 ];
-const ICON = Object.fromEntries(RATINGS.map(r => [r.key, r.icon]));
+function rateIcon(key) {
+  const n = RATINGS.find(r => r.key === key)?.level || 0;
+  return `<svg class="i bars" viewBox="0 0 24 24" aria-hidden="true">${[[4, 13, 6], [10, 9, 10], [16, 5, 14]].map(([x, y, h], i) =>
+    `<rect x="${x}" y="${y}" width="4" height="${h}" rx="1.5" class="${i < n ? 'on' : ''}"/>`).join('')}</svg>`;
+}
+const RLABEL = Object.fromEntries(RATINGS.map(r => [r.key, r.label]));
+// Kurzform für Listen: Balken-Symbol + Wort
+const ICON = new Proxy({}, { get: (_, k) => `<span class="rtag">${rateIcon(k)}${RLABEL[k] || ''}</span>` });
 const DEFAULT_SETS = '10 / 10 / 12';
 const DEFAULT_STEP = 2.5;
 const DEFAULT_REST = 90;
@@ -189,7 +214,7 @@ function finishEnd(addSelected) {
   }
   closeSheet();
   endTraining();
-  if (addSelected && ui.endSel.size) toast(`${ui.endSel.size} Gerät${ui.endSel.size > 1 ? 'e' : ''} zum Plan hinzugefügt · Training beendet 💪`);
+  if (addSelected && ui.endSel.size) toast(`${ui.endSel.size} Gerät${ui.endSel.size > 1 ? 'e' : ''} zum Plan hinzugefügt · Training beendet`);
 }
 function trainingDone(t) { return Object.values(t.entries).filter(e => e.done); }
 
@@ -206,8 +231,8 @@ function setDone(id, done) {
     t.end = null; // falls das Training schon beendet war: wieder öffnen
     const prev = deviceHistory(id, true).map(h => h.weight).filter(w => w != null);
     const ids = orderedIds(t);
-    if (ids.every(x => t.entries[x]?.done)) toast('💪 Alles geschafft!');
-    else if (!d.assisted && prev.length && d.weight > Math.max(...prev)) toast(`🎉 Neues Höchstgewicht: ${fmtKg(d.weight)}`);
+    if (ids.every(x => t.entries[x]?.done)) toast('Alles geschafft – Plan komplett!');
+    else if (!d.assisted && prev.length && d.weight > Math.max(...prev)) toast(`Neues Höchstgewicht: ${fmtKg(d.weight)}`);
   }
 }
 function toggleDone(id) {
@@ -247,7 +272,7 @@ function endTraining() {
   const t = todayTraining(false);
   if (!t) return;
   t.end = Date.now();
-  toast(`Training beendet: ${trainingDone(t).length} von ${orderedIds(t).length} Geräten 💪`);
+  toast(`Training beendet: ${trainingDone(t).length} von ${orderedIds(t).length} Geräten`);
   save(); render();
 }
 function planRemove(id) {
@@ -319,8 +344,8 @@ function updateTimer() {
     setTimeout(() => { if (timer?.finished) stopTimer(); }, 6000);
   }
   if (timer.finished) {
-    el.innerHTML = `<div class="timer-text"><b>Pause vorbei – weiter geht's 💪</b></div>
-      <button class="icon" data-action="timerstop" aria-label="schließen">✕</button>`;
+    el.innerHTML = `<div class="timer-text"><b>Pause vorbei – weiter geht's</b></div>
+      <button class="icon" data-action="timerstop" aria-label="schließen">${I.close}</button>`;
     el.className = 'finished';
   } else {
     const pct = Math.max(0, Math.min(100, left / timer.total * 100));
@@ -328,7 +353,7 @@ function updateTimer() {
       <div class="timer-text"><span class="small">Pause · ${esc(timer.label)}</span><b>${fmtClock(left)}</b></div>
       <button class="tbtn" data-action="timeradd" data-s="-15">−15</button>
       <button class="tbtn" data-action="timeradd" data-s="15">+15</button>
-      <button class="icon" data-action="timerstop" aria-label="Pause beenden">✕</button>`;
+      <button class="icon" data-action="timerstop" aria-label="Pause beenden">${I.close}</button>`;
     el.className = '';
   }
   el.hidden = false;
@@ -378,16 +403,16 @@ function backupBanner() {
   if (!state.lastExport && count < 3) return '';
   if (state.lastExport && daysBetween(state.lastExport, todayStr()) <= BACKUP_DAYS) return '';
   const txt = state.lastExport ? `Letzte Sicherung ${agoText(state.lastExport)}.` : 'Du hast noch keine Sicherung gemacht.';
-  return `<div class="banner warn"><span>💾 ${txt}</span><button class="btn" data-action="tab" data-tab="data">Sichern</button></div>`;
+  return `<div class="banner warn"><span class="iline">${I.cloud}${txt}</span><button class="btn" data-action="tab" data-tab="data">Sichern</button></div>`;
 }
 
 function viewTraining() {
   const t = todayTraining(false);
   const ids = orderedIds(t);
   if (!ids.length) {
-    return `<div class="empty"><h1>Los geht's 💪</h1><p class="muted">Dein Plan ist noch leer.</p>
+    return `<div class="empty"><h1>Los geht's</h1><p class="muted">Dein Plan ist noch leer.</p>
       <button class="btn primary" data-action="tab" data-tab="plan">Geräte zum Plan hinzufügen</button>
-      <button class="btn block" data-action="adhocpicker">+ Gerät nur für heute</button></div>`;
+      <button class="btn block tonal" data-action="adhocpicker">${I.plus}Gerät nur für heute</button></div>`;
   }
   const done = ids.filter(id => t?.entries[id]?.done).length;
   let html = backupBanner();
@@ -395,11 +420,11 @@ function viewTraining() {
       <div><div class="date">${fmtDate(todayStr())}</div><div class="big">${done} von ${ids.length} Geräten</div></div>
     </div>
     <div class="bar"><div style="width:${done / ids.length * 100}%"></div></div>`;
-  if (t?.end) html += '<div class="banner ok">✓ Training beendet – du kannst trotzdem weiter abhaken.</div>';
+  if (t?.end) html += `<div class="banner ok iline">${I.check}Training beendet – du kannst trotzdem weiter abhaken.</div>`;
   else if (!t) html += '<p class="muted small">Hak einfach das erste Gerät ab, dann startet das Training von selbst.</p>';
   html += '<ul class="list">' + ids.map(id => rowHtml(id, t)).join('') + '</ul>';
-  html += '<button class="btn block dashed" data-action="adhocpicker">+ Gerät nur für heute</button>';
-  if (t && done) html += `<button class="btn block" data-action="heat" data-id="${t.id}">💪 Heute trainierte Muskeln</button>`;
+  html += `<button class="fab" data-action="adhocpicker">${I.plus}<span>Nur für heute</span></button>`;
+  if (t && done) html += `<button class="btn block" data-action="heat" data-id="${t.id}">${I.body}Heute trainierte Muskeln</button>`;
   if (t && !t.end && done) html += '<button class="btn block" data-action="end">Training beenden</button>';
   return html;
 }
@@ -413,14 +438,18 @@ function rowHtml(id, t) {
     ? `<b class="accent">Satz ${e.setsDone} von ${n} erledigt</b>`
     : last ? `zuletzt ${agoText(last.date)}${last.rating ? ' · ' + ICON[last.rating] : ''}` : 'noch nie trainiert';
   return `<li class="row ${done ? 'done' : ''}">
-    <button class="check" data-action="toggle" data-id="${id}" aria-label="${esc(d.name)} abhaken">${done ? '✓' : ''}</button>
+    <button class="check" data-action="toggle" data-id="${id}" aria-label="${esc(d.name)} abhaken">${done ? I.check : ''}</button>
     <button class="row-main" data-action="open" data-id="${id}"><span class="name">${esc(d.name)}${isAdhoc(t, id) ? ' <span class="badge">nur heute</span>' : ''}</span><span class="meta">${meta}</span></button>
     <button class="weight" data-action="open" data-id="${id}">${fmtKg(d.weight)}</button>
     ${done ? `<div class="rate">${smileys(id, e.rating)}</div>` : ''}
   </li>`;
 }
 function smileys(id, sel) {
-  return RATINGS.map(r => `<button class="smiley ${sel === r.key ? 'sel' : ''}" data-action="rate" data-id="${id}" data-r="${r.key}">${r.icon}<span>${r.label}</span></button>`).join('');
+  return rateButtons(sel, `data-action="rate" data-id="${id}"`);
+}
+// Segmentierte Schaltfläche: ausgewählt = Häkchen, sonst Intensitätsbalken
+function rateButtons(sel, attrs) {
+  return RATINGS.map(r => `<button class="smiley ${sel === r.key ? 'sel' : ''}" ${attrs} data-r="${r.key}">${sel === r.key ? I.check : rateIcon(r.key)}<span>${r.label}</span></button>`).join('');
 }
 
 function viewPlan() {
@@ -431,9 +460,9 @@ function viewPlan() {
     return `<li class="row plan">
       <div class="row-main"><span class="name">${esc(d.name)}</span>
         <span class="meta">${fmtKg(d.weight)} · ${last ? 'zuletzt ' + agoText(last.date) : 'noch nie trainiert'}</span></div>
-      <button class="icon" data-action="move" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="nach oben">↑</button>
-      <button class="icon" data-action="move" data-i="${i}" data-dir="1" ${i === state.plan.length - 1 ? 'disabled' : ''} aria-label="nach unten">↓</button>
-      <button class="icon danger" data-action="planremove" data-id="${id}" aria-label="entfernen">✕</button>
+      <button class="icon" data-action="move" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="nach oben">${I.up}</button>
+      <button class="icon" data-action="move" data-i="${i}" data-dir="1" ${i === state.plan.length - 1 ? 'disabled' : ''} aria-label="nach unten">${I.down}</button>
+      <button class="icon danger" data-action="planremove" data-id="${id}" aria-label="entfernen">${I.close}</button>
     </li>`;
   }).join('');
   return `<div class="view-head"><h1>Mein Plan</h1><span class="muted">${state.plan.length} Geräte</span></div>
@@ -447,7 +476,7 @@ function viewDevices() {
     <li class="row pick"><button class="row-main" data-action="edit" data-id="${d.id}">
       <span class="name">${esc(d.name)}</span>
       <span class="meta">${esc(d.primary.join(', ')) || 'keine Muskeln zugeordnet'}${state.plan.includes(d.id) ? ' · im Plan' : ''}</span>
-    </button><span class="muted">›</span></li>`).join('');
+    </button><span class="muted chev">${I.right}</span></li>`).join('');
   return `<div class="view-head"><h1>Geräte</h1><span class="muted">${state.devices.length}</span></div>
     <p class="muted small">Alle Geräte, die die App kennt. Antippen zum Bearbeiten.</p>
     <button class="btn block" data-action="newdev">+ Eigenes Gerät anlegen</button>
@@ -491,8 +520,8 @@ function calendarHtml(ts) {
   }
   const title = first.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
   return `<div class="card cal-card">
-    <div class="cal-head"><button class="icon" data-action="calnav" data-dir="-1" aria-label="voriger Monat">‹</button>
-      <b>${title}</b><button class="icon" data-action="calnav" data-dir="1" aria-label="nächster Monat">›</button></div>
+    <div class="cal-head"><button class="icon" data-action="calnav" data-dir="-1" aria-label="voriger Monat">${I.left}</button>
+      <b>${title}</b><button class="icon" data-action="calnav" data-dir="1" aria-label="nächster Monat">${I.right}</button></div>
     <div class="cal">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(w => `<small>${w}</small>`).join('')}${cells}</div>
     <div class="cal-legend"><span><i class="full"></i>Plan komplett</span><span><i class="part"></i>teilweise</span></div>
   </div>`;
@@ -520,7 +549,7 @@ function chartHtml(points, assisted) {
   const line = `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)},${y(p.weight).toFixed(1)}`).join('')}" class="line"/>`;
   const dots = pts.map((p, i) => {
     const r = RATINGS.find(q => q.key === p.rating);
-    const label = `${fmtDate(p.date)} · ${fmtKg(p.weight)}${r ? ' · ' + r.icon + ' ' + r.label : ''}`;
+    const label = `${fmtDate(p.date)} · ${fmtKg(p.weight)}${r ? ' · ' + r.label : ''}`;
     return `<circle cx="${x(p)}" cy="${y(p.weight)}" r="4.5" class="dot"/>
       <circle cx="${x(p)}" cy="${y(p.weight)}" r="16" class="hit" data-action="chartpt" data-x="${(x(p) / W * 100).toFixed(1)}" data-y="${(y(p.weight) / H * 100).toFixed(1)}" data-label="${esc(label)}"/>`;
   }).join('');
@@ -574,7 +603,7 @@ function historyDevices() {
     return `<li class="row pick"><button class="row-main" data-action="stats" data-id="${d.id}">
       <span class="name">${esc(d.name)}</span>
       <span class="meta">${h.length}× trainiert · ${d.assisted ? 'min' : 'max'} ${ws.length ? fmtKg(d.assisted ? Math.min(...ws) : Math.max(...ws)) : '–'} · zuletzt ${agoText(h[0].date)}</span>
-    </button><span class="muted">›</span></li>`;
+    </button><span class="muted chev">${I.right}</span></li>`;
   }).join('')}</ul>`;
 }
 function historyTrainings() {
@@ -587,14 +616,14 @@ function historyTrainings() {
   const stats = `<div class="stats four">
     <div class="stat"><b>${week}</b><span>diese Woche</span></div>
     <div class="stat"><b>${month}</b><span>diesen Monat</span></div>
-    <div class="stat"><b>${streak}${streak ? ' 🔥' : ''}</b><span>Wochen in Folge</span></div>
+    <div class="stat"><b>${streak}</b><span>Wochen in Folge</span></div>
     <div class="stat"><b>${quote} %</b><span>Plan erledigt (Ø)</span></div></div>`;
   if (!ts.length) return `${stats}${calendarHtml(ts)}<p class="muted">Noch keine Trainings gespeichert.</p>`;
   const cards = ts.map(t => {
     const done = trainingDone(t);
     const times = done.map(e => e.doneAt).filter(Boolean);
     const sub = [
-      done.length === t.planned.length ? 'Plan komplett 💪' : '',
+      done.length === t.planned.length ? 'Plan komplett' : '',
       times.length > 1 && Math.max(...times) - Math.min(...times) >= 60000 ? fmtDuration(Math.max(...times) - Math.min(...times)) : ''
     ].filter(Boolean).join(' · ');
     const open = ui.open.has(t.id);
@@ -602,15 +631,15 @@ function historyTrainings() {
       const e = t.entries[id];
       const name = e?.name || dev(id)?.name || 'Gerät';
       return e?.done
-        ? `<li><span>✓ ${esc(name)}</span><span>${fmtKg(e.weight)}</span><span>${e.rating ? ICON[e.rating] : ''}</span></li>`
+        ? `<li><span class="iline">${I.check}${esc(name)}</span><span>${fmtKg(e.weight)}</span><span>${e.rating ? ICON[e.rating] : ''}</span></li>`
         : `<li class="skipped"><span>– ${esc(name)}</span><span>ausgelassen</span><span></span></li>`;
     }).join('')}</ul>
-      <div class="row-btns three pad"><button class="btn" data-action="heat" data-id="${t.id}">💪 Muskeln</button>
+      <div class="row-btns three pad"><button class="btn" data-action="heat" data-id="${t.id}">${I.body}Muskeln</button>
         <button class="btn" data-action="tedit" data-id="${t.id}">Bearbeiten</button>
         <button class="btn danger" data-action="tdel" data-id="${t.id}">Löschen</button></div>` : '';
     return `<li class="train" id="t-${t.id}"><button data-action="expand" data-id="${t.id}">
         <span><b>${fmtDate(t.date)}</b><br><span class="small muted">${sub}</span></span>
-        <span class="count">${done.length} von ${t.planned.length} ${open ? '▴' : '▾'}</span></button>${details}</li>`;
+        <span class="count">${done.length} von ${t.planned.length} ${open ? I.up : I.down}</span></button>${details}</li>`;
   }).join('');
   return `${stats}${calendarHtml(ts)}<ul class="list">${cards}</ul>`;
 }
@@ -625,13 +654,13 @@ function sheetStats(id) {
   const diff = ws.length > 1 ? ws[ws.length - 1] - ws[0] : null;
   const diffTxt = diff == null ? '–' : (diff > 0 ? '+' : diff < 0 ? '−' : '±') + fmtNum(Math.abs(diff)) + ' kg';
   const counts = Object.fromEntries(RATINGS.map(r => [r.key, h.filter(x => x.rating === r.key).length]));
-  return `<div class="sheet-head"><h2>${esc(d.name)}</h2><button class="icon" data-action="close" aria-label="schließen">✕</button></div>
+  return `<div class="sheet-head"><h2>${esc(d.name)}</h2><button class="icon" data-action="close" aria-label="schließen">${I.close}</button></div>
     <div class="stats">
       <div class="stat"><b>${best == null ? '–' : fmtNum(best)}</b><span>${d.assisted ? 'wenigste Hilfe (kg)' : 'Höchstgewicht (kg)'}</span></div>
       <div class="stat"><b>${diffTxt}</b><span>seit ${asc.length ? parseDate(asc[0].date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '–'}</span></div>
       <div class="stat"><b>${h.length}×</b><span>trainiert</span></div></div>
     ${chartHtml(asc, d.assisted)}
-    <p class="muted small">Bewertungen: ${RATINGS.map(r => `${r.icon} ${counts[r.key]}× ${r.label}`).join(' · ')}</p>
+    <p class="muted small">Bewertungen: ${RATINGS.map(r => `${counts[r.key]}× ${r.label}`).join(' · ')}</p>
     <h3>Alle Trainings</h3>
     <ul class="hist card" style="padding:0">${h.map(x => `<li><span>${fmtDate(x.date)}</span><span>${fmtKg(x.weight)}</span><span>${x.rating ? ICON[x.rating] : ''}</span></li>`).join('')}</ul>`;
 }
@@ -645,10 +674,10 @@ function sheetTrainEdit(tid) {
     const name = e?.name || dev(id)?.name || 'Gerät';
     const done = !!e?.done;
     return `<li class="row ${done ? 'done' : ''}">
-      <button class="check" data-action="tedone" data-t="${t.id}" data-id="${id}" aria-label="${esc(name)} erledigt">${done ? '✓' : ''}</button>
+      <button class="check" data-action="tedone" data-t="${t.id}" data-id="${id}" aria-label="${esc(name)} erledigt">${done ? I.check : ''}</button>
       <div class="row-main"><span class="name">${esc(name)}</span></div>
       <label class="weight te"><input class="te-w" data-t="${t.id}" data-id="${id}" inputmode="decimal" value="${fmtNum(e?.weight)}" placeholder="–" aria-label="Gewicht"> kg</label>
-      ${done ? `<div class="rate">${RATINGS.map(r => `<button class="smiley ${e.rating === r.key ? 'sel' : ''}" data-action="terate" data-t="${t.id}" data-id="${id}" data-r="${r.key}">${r.icon}<span>${r.label}</span></button>`).join('')}</div>` : ''}
+      ${done ? `<div class="rate">${rateButtons(e.rating, `data-action="terate" data-t="${t.id}" data-id="${id}"`)}</div>` : ''}
     </li>`;
   }).join('');
   return `<div class="sheet-head"><h2>${fmtDate(t.date)}</h2><button class="btn primary" data-action="close">Fertig</button></div>
@@ -659,7 +688,7 @@ function sheetTrainEdit(tid) {
 function sheetHeat(tid) {
   const t = state.trainings.find(x => x.id === tid);
   if (!t) return '';
-  return `<div class="sheet-head"><h2>Muskeln · ${fmtDate(t.date)}</h2><button class="icon" data-action="close" aria-label="schließen">✕</button></div>
+  return `<div class="sheet-head"><h2>Muskeln · ${fmtDate(t.date)}</h2><button class="icon" data-action="close" aria-label="schließen">${I.close}</button></div>
     <p class="muted small">${trainingDone(t).length} Geräte · Farbe im Verhältnis zum meisttrainierten Muskel</p>
     ${heatmapHtml([t])}`;
 }
@@ -713,7 +742,7 @@ function sheetDevice(id) {
   const chips = d.primary.map(m => `<span class="chip p">${esc(m)}</span>`).join('') + d.secondary.map(m => `<span class="chip s">${esc(m)}</span>`).join('');
   const sets = setList(d);
   const setsDone = e?.setsDone || 0;
-  return `<div class="sheet-head"><h2>${esc(d.name)}</h2><button class="icon" data-action="close" aria-label="schließen">✕</button></div>
+  return `<div class="sheet-head"><h2>${esc(d.name)}</h2><button class="icon" data-action="close" aria-label="schließen">${I.close}</button></div>
     ${d.image ? `<img class="device-img" src="${d.image}" alt="${esc(d.name)}" data-action="zoomimg">` : ''}
     ${tip ? `<div class="banner tip">${tip}</div>` : ''}
     <div class="weight-ctl">
@@ -725,15 +754,15 @@ function sheetDevice(id) {
     <h3>Sätze</h3>
     <div class="setchips">${sets.map((s, i) => `<button class="setchip ${i < setsDone ? 'on' : ''}" data-action="set" data-id="${id}" data-i="${i}"><small>Satz ${i + 1}</small>${esc(s)}</button>`).join('')}</div>
     <p class="muted small">Satz antippen = erledigt, die Pause startet automatisch.</p>
-    <button class="btn block" data-action="timerstart" data-id="${id}">⏱ Pause starten (${fmtClock(d.rest)})</button>
-    <button class="btn block ${done ? '' : 'primary'}" data-action="toggle" data-id="${id}">${done ? '✓ Erledigt – rückgängig machen' : 'Ganzes Gerät abhaken'}</button>
+    <button class="btn block" data-action="timerstart" data-id="${id}">${I.timer}Pause starten (${fmtClock(d.rest)})</button>
+    <button class="btn block ${done ? '' : 'primary'}" data-action="toggle" data-id="${id}">${done ? I.check + 'Erledigt – rückgängig' : 'Ganzes Gerät abhaken'}</button>
     ${done ? `<p class="muted small center" style="margin-top:14px">Wie war das Gewicht?</p><div class="rate big">${smileys(id, e.rating)}</div>` : ''}
     <h3>Ausführung</h3><p class="hints">${esc(d.hints) || '<span class="muted">Keine Hinweise</span>'}</p>
     <h3>Muskeln</h3><div class="chips">${chips || '<span class="muted">Keine zugeordnet</span>'}</div>
     ${deviceHistory(id).length >= 2 ? `<h3>Verlauf</h3>${chartHtml([...deviceHistory(id)].reverse(), d.assisted)}` : ''}
     <h3>Letzte Male</h3>
     ${hist.length ? `<ul class="hist card" style="padding:0">${hist.slice(0, 5).map(h => `<li><span>${fmtDate(h.date)}</span><span>${fmtKg(h.weight)}</span><span>${h.rating ? ICON[h.rating] : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Noch nie trainiert.</p>'}
-    ${d.image ? '' : `<label class="btn block">📷 Foto vom Gerät hinzufügen<input type="file" accept="image/*" id="img-quick" data-id="${id}" hidden></label>`}
+    ${d.image ? '' : `<label class="btn block">${I.camera}Foto vom Gerät hinzufügen<input type="file" accept="image/*" id="img-quick" data-id="${id}" hidden></label>`}
     <div class="row-btns">
       <button class="btn" data-action="edit" data-id="${id}">Bearbeiten</button>
       ${state.plan.includes(id) ? `<button class="btn danger" data-action="planremove" data-id="${id}">Aus Plan entfernen</button>` : ''}
@@ -761,7 +790,7 @@ function pickerList() {
       return `<li class="row pick ${inPlan ? 'done' : ''}">
         <button class="row-main" data-action="pick" data-id="${d.id}"><span class="name">${esc(d.name)}</span>
           <span class="meta">${esc(d.primary.join(', '))} · ${last ? 'zuletzt ' + agoText(last.date) : 'noch nie'}${d.weight != null ? ' · ' + fmtKg(d.weight) : ''}</span></button>
-        <button class="check" data-action="pick" data-id="${d.id}" aria-label="${inPlan ? 'entfernen' : 'hinzufügen'}">${inPlan ? '✓' : '+'}</button></li>`;
+        <button class="check" data-action="pick" data-id="${d.id}" aria-label="${inPlan ? 'entfernen' : 'hinzufügen'}">${inPlan ? I.check : ''}</button></li>`;
     }).join('');
   return items || '<li class="muted">Nichts gefunden.</li>';
 }
@@ -778,7 +807,7 @@ function adhocPickerList() {
       return `<li class="row pick ${on ? 'done' : ''}">
         <button class="row-main" data-action="adhocpick" data-id="${d.id}"><span class="name">${esc(d.name)}</span>
           <span class="meta">${esc(d.primary.join(', '))} · ${last ? 'zuletzt ' + agoText(last.date) : 'noch nie'}${d.weight != null ? ' · ' + fmtKg(d.weight) : ''}</span></button>
-        <button class="check" data-action="adhocpick" data-id="${d.id}" aria-label="${on ? 'entfernen' : 'hinzufügen'}">${on ? '✓' : '+'}</button></li>`;
+        <button class="check" data-action="adhocpick" data-id="${d.id}" aria-label="${on ? 'entfernen' : 'hinzufügen'}">${on ? I.check : ''}</button></li>`;
     }).join('');
   return items || '<li class="muted">Nichts gefunden. Geräte aus deinem Plan stehen schon in der Liste.</li>';
 }
@@ -786,12 +815,12 @@ function adhocPickerList() {
 function sheetEndAsk() {
   const ids = (todayTraining(false)?.adhoc || []).filter(id => dev(id) && !state.plan.includes(id));
   const n = ids.filter(id => ui.endSel.has(id)).length;
-  return `<div class="sheet-head"><h2>Training beenden</h2><button class="icon" data-action="close" aria-label="abbrechen">✕</button></div>
+  return `<div class="sheet-head"><h2>Training beenden</h2><button class="icon" data-action="close" aria-label="abbrechen">${I.close}</button></div>
     <p>Du hattest heute ${ids.length === 1 ? 'ein Gerät' : ids.length + ' Geräte'} zusätzlich dabei. In deinen Plan übernehmen?</p>
     <ul class="list">${ids.map(id => {
       const on = ui.endSel.has(id);
       return `<li class="row pick ${on ? 'done' : ''}"><button class="row-main" data-action="endsel" data-id="${id}"><span class="name">${esc(dev(id).name)}</span></button>
-        <button class="check" data-action="endsel" data-id="${id}" aria-label="auswählen">${on ? '✓' : ''}</button></li>`;
+        <button class="check" data-action="endsel" data-id="${id}" aria-label="auswählen">${on ? I.check : ''}</button></li>`;
     }).join('')}</ul>
     <button class="btn primary block" data-action="endnone">Keine hinzufügen</button>
     <button class="btn block" data-action="endadd" ${n ? '' : 'disabled'}>${n === ids.length ? 'Alle' : n} hinzufügen</button>`;
@@ -805,7 +834,7 @@ function openEdit(id) {
 }
 function sheetEdit() {
   const d = ui.draft;
-  return `<div class="sheet-head"><h2>${ui.draftNew ? 'Neues Gerät' : 'Gerät bearbeiten'}</h2><button class="icon" data-action="close" aria-label="schließen">✕</button></div>
+  return `<div class="sheet-head"><h2>${ui.draftNew ? 'Neues Gerät' : 'Gerät bearbeiten'}</h2><button class="icon" data-action="close" aria-label="schließen">${I.close}</button></div>
     <label class="field">Name<input data-draft="name" value="${esc(d.name)}" placeholder="z. B. Brustpresse"></label>
     <h3>Bild</h3><div id="img-area">${imgArea()}</div>
     <label class="field">Standardsätze (mit / trennen)<input data-draft="sets" value="${esc(d.sets)}" placeholder="10 / 10 / bis Versagen"></label>
@@ -824,7 +853,7 @@ function imgArea() {
   const d = ui.draft;
   return d.image
     ? `<img class="device-img" src="${d.image}" alt=""><button class="btn danger block" data-action="imgremove">Bild entfernen</button>`
-    : `<label class="btn block">📷 Foto aufnehmen oder auswählen<input type="file" accept="image/*" id="img-file" hidden></label>
+    : `<label class="btn block">${I.camera}Foto aufnehmen oder auswählen<input type="file" accept="image/*" id="img-file" hidden></label>
        <p class="muted small">Tipp: Bilder aus dem Internet erst in der Galerie speichern, dann hier auswählen.</p>`;
 }
 function muscleChips() {
@@ -896,7 +925,7 @@ async function shareBackup() {
   try {
     await navigator.share({ files: [backupFile('txt')], title: 'Gym-Tracker Sicherung' });
     markExported();
-    toast('Sicherung geteilt ✓');
+    toast('Sicherung geteilt');
   } catch (e) {
     if (e.name !== 'AbortError') toast('Teilen fehlgeschlagen: ' + e.message);
   }
@@ -922,7 +951,7 @@ async function importBackup(file) {
     if (!confirm(`Sicherung vom ${when} mit ${n} Trainings einspielen?\n\nAlle aktuellen Daten auf diesem Handy werden ersetzt.`)) return;
     state = migrate(obj.state);
     await save();
-    toast('Sicherung eingespielt ✓');
+    toast('Sicherung eingespielt');
     ui.tab = 'training';
     render();
   } catch (e) {
